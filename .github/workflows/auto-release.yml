@@ -1,0 +1,84 @@
+name: Auto release
+
+# Publie AUTOMATIQUEMENT une version corrective (x.y.Z+1) de l'addon quand TOUT est propre :
+#   - du code a changé depuis la dernière version (api/, web/, Dockerfile, package*.json, manifeste) ;
+#   - aucune pull request ouverte (Dependabot compris) ;
+#   - aucune alerte de code scanning (CodeQL) ouverte ;
+#   - la CI est verte sur le dernier commit de main.
+# Puis prévient le panel (UHQ-Panel-OS) qui met à jour addons/addons.json et publie sa propre version.
+# Secret requis : RELEASE_TOKEN (jeton d'un admin de BloumeSAS, droits repo + workflow). Sans lui : rien n'est fait.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+    steps:
+      - name: Token present?
+        id: tok
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::notice::RELEASE_TOKEN absent : publication automatique désactivée."; echo "ok=0" >> "$GITHUB_OUTPUT"; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.tok.outputs.ok == '1'
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Check conditions
+        id: check
+        if: steps.tok.outputs.ok == '1'
+        run: |
+          set -e
+          R="${{ github.repository }}"
+          last=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          [ -z "$last" ] && { echo "::notice::Aucune version précédente."; echo "go=0" >> "$GITHUB_OUTPUT"; exit 0; }
+          changed=$(git diff --name-only "$last"..HEAD -- api web Dockerfile package.json uhq-manifest.json | grep -v -E '(^|/)README' || true)
+          prs=$(gh pr list -R "$R" --state open --json number --jq length)
+          alerts=$(gh api "repos/$R/code-scanning/alerts?state=open&per_page=100" --jq length 2>/dev/null || echo 0)
+          sha=$(git rev-parse HEAD)
+          ci=$(gh run list -R "$R" -w CI --commit "$sha" -L 1 --json conclusion --jq '.[0].conclusion // "none"')
+          echo "Depuis $last : $(echo "$changed" | grep -c . || true) fichier(s) de code · PR ouvertes : $prs · alertes : $alerts · CI : $ci"
+          if [ -z "$changed" ] || [ "$prs" != 0 ] || [ "$alerts" != 0 ] || [ "$ci" != success ]; then echo "go=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "go=1" >> "$GITHUB_OUTPUT"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.go == '1'
+        with:
+          node-version: '20'
+
+      - name: Bump, tag, release
+        id: rel
+        if: steps.check.outputs.go == '1'
+        run: |
+          set -e
+          git config user.name "BloumeSAS release bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version patch --no-git-tag-version >/dev/null
+          node bump-version.js
+          v=$(node -p "require('./package.json').version")
+          git add -A
+          git commit -q -m "chore(release): v$v (auto)"
+          git push -q origin HEAD:main
+          git tag "v$v"
+          git push -q origin "v$v"
+          gh release create "v$v" -R "${{ github.repository }}" --verify-tag --latest --title "v$v — mise à jour automatique" --generate-notes --notes-start-tag "${{ steps.check.outputs.last }}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Notify the panel
+        if: steps.check.outputs.go == '1'
+        run: |
+          gh api repos/BloumeSAS/UHQ-Panel-OS/dispatches -f event_type=addon-released \
+            -f "client_payload[repo]=${{ github.event.repository.name }}" -f "client_payload[version]=${{ steps.rel.outputs.version }}"
