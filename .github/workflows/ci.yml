@@ -29,10 +29,10 @@ jobs:
             web/package-lock.json
       - name: Install API
         working-directory: api
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Install Web
         working-directory: web
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Build Web
         working-directory: web
         run: npm run build
