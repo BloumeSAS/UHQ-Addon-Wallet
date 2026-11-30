@@ -1,3 +1,4 @@
+import { safeKey } from '../common/own';
 import { Controller, Get, Post, Body, Headers, Logger } from '@nestjs/common';
 import { StoreService } from '../wallet/store.service';
 import { PanelAuthService } from '../auth/panel-auth.service';
@@ -48,7 +49,7 @@ export class BackupController {
 
     const wallets: Record<string, any> = {};
     for (const w of Array.isArray(body?.wallets) ? body.wallets : []) {
-      if (w && typeof w.user_id === 'string') wallets[w.user_id] = w;
+      if (w && typeof w.user_id === 'string') wallets[safeKey(w.user_id)] = w;
     }
 
     this.store.restoreData({

@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { StoreService, WalletRecord, TransactionRecord } from './store.service';
 import { randomUUID } from 'crypto';
+import { own } from '../common/own';
 
 export type TxType = 'all' | 'credit' | 'debit';
 
@@ -20,7 +21,7 @@ export class WalletService {
   // ─── Wallet ──────────────────────────────────────────────────────────────────
 
   getOrCreate(userId: string): WalletRecord {
-    if (!this.store.wallets[userId]) {
+    if (!own(this.store.wallets, userId)) {
       const now = new Date().toISOString();
       this.store.setWallet({
         id:         randomUUID(),
@@ -31,7 +32,7 @@ export class WalletService {
         updated_at: now,
       });
     }
-    return this.store.wallets[userId];
+    return own(this.store.wallets, userId);
   }
 
   /**
@@ -91,7 +92,7 @@ export class WalletService {
   }
 
   walletOf(userId: string): WalletRecord | undefined {
-    return this.store.wallets[userId];
+    return own(this.store.wallets, userId);
   }
 
   /** Supprime des transactions par id (individuel ou bulk) — historique uniquement, le solde n'est jamais recalculé. */
@@ -101,7 +102,7 @@ export class WalletService {
 
   /** Vide tout l'historique d'un utilisateur. */
   clearHistory(userId: string): number {
-    const wallet = this.store.wallets[userId];
+    const wallet = own(this.store.wallets, userId);
     if (!wallet) return 0;
     return this.store.clearTransactionsForWallet(wallet.id);
   }

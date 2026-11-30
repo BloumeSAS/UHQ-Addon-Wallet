@@ -1,3 +1,4 @@
+import { safeKey } from '../common/own';
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -97,7 +98,7 @@ export class StoreService implements OnModuleInit {
   // ─── Mutations ────────────────────────────────────────────────────────────────
 
   setWallet(record: WalletRecord): void {
-    this.data.wallets[record.user_id] = record;
+    this.data.wallets[safeKey(record.user_id)] = record;
     this.persist();
   }
 
