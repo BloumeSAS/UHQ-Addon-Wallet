@@ -30,7 +30,7 @@ jobs:
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "::notice::RELEASE_TOKEN absent : publication automatique désactivée."; echo "ok=0" >> "$GITHUB_OUTPUT"; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.tok.outputs.ok == '1'
         with:
           fetch-depth: 0
@@ -54,7 +54,7 @@ jobs:
           echo "go=1" >> "$GITHUB_OUTPUT"
           echo "last=$last" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.check.outputs.go == '1'
         with:
           node-version: '20'
