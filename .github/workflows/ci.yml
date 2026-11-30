@@ -1,0 +1,56 @@
+name: CI
+
+# Vérifie que chaque changement (dont les PR Dependabot) reste COMPATIBLE : installation propre, build API + Web, image Docker.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (API + Web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+      - name: Install API
+        working-directory: api
+        run: npm ci --no-audit --no-fund
+      - name: Install Web
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+      - name: Build Web
+        working-directory: web
+        run: npm run build
+      - name: Build API
+        working-directory: api
+        run: npm run build
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (no push)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
