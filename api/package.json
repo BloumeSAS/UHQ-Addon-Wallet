@@ -1,6 +1,6 @@
 {
   "name": "uhq-addon-wallet-api",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "scripts": {
     "build": "nest build",
@@ -26,6 +26,6 @@
     "typescript": "^5.4.0"
   },
   "overrides": {
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.33"
   }
 }
